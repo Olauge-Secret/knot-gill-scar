@@ -61,7 +61,7 @@ _GUIDANCE_CHAIN = """## How to build it
   Shape points are THREE.Vector2; tube paths use THREE.Vector3.
 - Openings need real wall thickness: a lathe profile that walks up the outside, across the
   rim and back down the inside, or Shape holes for extrusions. A dark patch is not a hole.
-- Thin parts need a visible thickness of at least about 1% of the object's size.
+- Thin parts need a visible thickness that remains clear in the rendered views.
 - Wheels turn with their axle: on a vehicle shown from the side (axles along Z), tori keep their default orientation
   and cylinders need rotation.x = Math.PI / 2; on a vehicle facing +Z (axles along X), tori need
   rotation.y = Math.PI / 2 and cylinders rotation.z = Math.PI / 2.
@@ -82,7 +82,7 @@ GENERATE_CHAIN = "\n\n".join([
 
 
 _SLANT_ANCHOR = "- Scale only uniformly:"
-_SLANT = ("- A long thin object that itself runs diagonally across the photo (a utensil, tool, rod, tube or handheld device)\n"
+_SLANT = ("- A long thin object that itself runs diagonally across the photo\n"
           "  keeps the slant the photo shows. Build it along X as above, then turn the whole object about the Z axis by the\n"
           "  angle its long axis makes with the horizontal in the photo, so the end that is higher in the photo is higher in\n"
           "  the model too, on the same side. Do not slant an object the photo shows level or upright.\n")
@@ -121,17 +121,9 @@ code), then exactly one ```javascript fenced code block with the complete improv
 Current module:
 {source}"""
 
-PLAYBOOK = (
-    "\n\nWhat matters most when the model is compared with the photo, as found on renders like these. Use it to choose "
-    "what to fix now:\n"
-    "- Biggest gain: put each key part where the photo has it and at the photo's angle. A part shifted by 3% of the "
-    "object's size or tilted 10 degrees is already a clear loss, so move and turn parts boldly until they line up with "
-    "the photo.\n"
-    "- Next: give a key part its photo size when it is plainly off. 15% is visible, and too big is worse than too small.\n"
-    "- Losses to avoid: a part the photo does not show (worse than leaving one out), deleting a part the photo has, a "
-    "simplified pattern or print, a shifted hue, a washed-out color, a changed lightness, more shine or metal than the "
-    "photo.\n"
-    "- No effect: parts under about 2% of the object's size.")
+PLAYBOOK = ("\n\nAlign each important part with the reference. Match its orientation, position, size and outline. "
+            "Preserve visible details and lettering. Check colour, brightness and surface finish before adding detail. "
+            "Do not invent features hidden in the reference.")
 
 REWRITE_FOCUS = {
     "": "",
@@ -417,9 +409,8 @@ FO_NEW = ("- This object is a thin flat piece that the photo shows face-on: buil
           "  toward +Z, as the line above says, even when the photo shows it lying on a surface seen from above. No tilt is\n"
           "  added to it.")
 FO_SYSTEM = "You look at one product photo and answer one question about the object in it, in the JSON format asked for."
-FO_USER = ("Is the main object one rigid thin flat piece whose broad face the photo shows, such as a disc, plate, coin, "
-           "washer, gear, lid, badge, tile or glass pane? A coiled rope or cable, a mattress, cushion, rug, mat, book, box, "
-           "bowl, tray with raised sides, or vehicle is not. Answer yes or no.")
+FO_USER = ("Does the photo show the broad face of one rigid, flat, thin object with no substantial depth, "
+           "flexible surface or raised sides? Answer yes or no.")
 
 
 def fo_schema() -> dict:
@@ -448,3 +439,54 @@ REWRITE_FOCUS["materials_m"] = REWRITE_FOCUS["materials"].replace(
     "and rims where the photo shows them; white parts keep soft shading and a visible edge line where two parts meet. "
     "Keep the geometry as it is.", 1)
 assert REWRITE_FOCUS["materials_m"] != REWRITE_FOCUS["materials"]
+
+
+REWRITE_FOCUS["shapekc"] = "\n\nIn this rewrite, spend most of your effort on items 1 and 2: pose, silhouette and proportions, and add any major part that is missing. At the same time keep every part's color and material matching the target: keep colors that already match exactly, and correct any color, metal or transparency that plainly differs from the target."
+
+
+
+FAC_DOC = """
+
+## Factory library (already in the module: do not define or copy it)
+
+A tested helper library is prepended to your module automatically. Start generate() with `const F = factory404(THREE);`
+and build with it, so your code goes into the object's parts, proportions and details instead of plumbing. Use your own
+THREE code wherever a part needs a shape the library does not give. Every call is deterministic. Sizes are in your own
+units; positions are [x, y, z] arrays; colors are hex numbers.
+
+Materials and surfaces (judges see fine surface detail: give every visible material its real surface):
+- `F.mat(color, {kind, color2, rough, metal, bump, repeat, scale, seed, contrast, clearcoat, sheen, opacity, side, emissive, map})`
+  -> cached MeshStandard/Physical material. `kind` adds a procedural color texture plus a matching bump map:
+  plain noise wood fabric knit leather brushed plastic rubber stone concrete paper ceramic stripes checker grid dots
+  tiles quilt perforated scales bark fur. Without `color2` the texture varies a little around `color`; with `color2`
+  (the darker/recessed shade) the pattern runs between the two; `repeat` (number or [u, v]) tiles it; `scale` changes the
+  pattern frequency (0.5 = coarser); `bump` = bump strength (default 0.6, 0 = none); `contrast` scales the color
+  variation; `opacity` < 1 = transparent; `side: 'double'` for open thin sheets; `clearcoat` (0-1) for glossy
+  lacquer/ceramic; `map` = your own DataTexture instead of a kind.
+- `F.paint(size, bgColor, (set, rect, disc, n) => {...})` -> DataTexture for labels, prints, dials, logos: `set(x, y, hex)`,
+  `rect(x0, y0, x1, y1, hex)`, `disc(cx, cy, r, hex)`; pixel y runs downward. Pass the map to the material.
+- `F.tex(kind, {color, color2, size, repeat, scale})` -> {map, bump} if you need the raw textures. Texture memory is
+  limited (4 MB): each kind at the default size 256 costs 0.5 MB, so use at most about six textured kinds, `size: 128` for small parts.
+
+Geometry (all return BufferGeometry with UVs and normals):
+- `F.rbox(w, h, d, r, seg)` box with rounded edges of radius r. `F.cushion(w, h, d, puff, r)` soft bulging pad/seat/pillow.
+- `F.extrude(outline, depth, bevel, holes)` flat part from a 2D outline (array of [x, y] or a THREE.Shape), centered on z,
+  rounded bevel; `holes` = arrays of [x, y] for real through-openings. Outlines: `F.rrectPts(w, h, r)`, `F.circlePts(r, n, cx, cy)`,
+  or your own points. `F.shape(pts, holes)` -> THREE.Shape.
+- `F.lathe([[radius, y], ...], {wall, seg, smooth, closed})` turned/round part from a bottom-to-top profile, spline-smoothed;
+  `wall: t` makes a hollow vessel (cup, bowl, vase, pot, lampshade) with real wall thickness t, a rounded rim and a floor.
+- `F.tube([[x, y, z], ...], r, {closed, seg, rseg, tension})` smooth tube through points (handles, cables, frames, rails,
+  rims, straps); r may be a function t -> radius (0..1 along the tube) for tapering.
+- `F.loft([{y, w, d, r, x, z}, ...], n)` smooth body through stacked rounded-rectangle cross-sections (bodies, bottles,
+  shoes, seats, hulls, handles); r = corner radius of each section.
+- `F.blob(sx, sy, sz, amp, seed)` organic ellipsoid with noise bumps.
+- `F.deform(geometry, (v, i) => {...})` displace vertices of any well-segmented geometry (bend, taper, twist, dent, wave).
+- `F.noise(x, y, seed)`, `F.fbm(x, y, seed, octaves)`, `F.hash(x, y, seed)` deterministic 0..1 noise for your own code.
+
+Placement:
+- `F.add(parent, geometryOrMesh, material, [x, y, z], [rx, ry, rz], scale)` -> Mesh added to parent.
+- `F.rod(a, b, r, material, r2)` -> cylinder Mesh from point a to point b; add it yourself.
+- `F.group(parent, [x, y, z], [rx, ry, rz])` -> Group. `F.repeat(parent, geometry, material, n, (i, dummy) => {...})` one
+  InstancedMesh: set dummy.position/rotation/scale per copy.
+  `F.ring(parent, geometry, material, n, radius, y, a0)` n copies around the Y axis facing out.
+- `F.seam(parent, [[x, y, z], ...], width, color)` thin dark groove/stitch/panel-gap line along points."""

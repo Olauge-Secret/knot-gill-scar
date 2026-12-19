@@ -76,7 +76,7 @@ These identifiers are rejected anywhere in the code (even as local variable name
 
 Prohibited Three.js APIs: any loader (`GLTFLoader`, `TextureLoader`, etc.), `ShaderMaterial`, `RawShaderMaterial`, `MeshLambertMaterial`, `MeshPhongMaterial`, `CanvasTexture`, `VideoTexture`, `CompressedTexture`, `CubeTexture`, `AnimationMixer`, `AnimationClip`, `KeyframeTrack`, `Skeleton`, `SkinnedMesh`, `Bone`, morph targets.
 
-No computed property access on `THREE`: `THREE['Box' + 'Geometry']` is rejected. Only direct access like `THREE.BoxGeometry`.
+Access THREE members directly by name. Computed access is forbidden.
 
 ## Allowed globals (top-level code only)
 
@@ -102,9 +102,9 @@ When validation fails, the error has the shape `{ stage, rule, detail }`. Common
 | `IDENTIFIER_NOT_ALLOWED` | Used an identifier not on the globals allowlist |
 | `FORBIDDEN_THREE_API` | Used a real Three.js API that is deliberately disallowed |
 | `UNKNOWN_THREE_API` | Referenced `THREE.X` where X is not a real Three.js member (typo or hallucination) |
-| `THREE_ALIAS_FORBIDDEN` | Rebound `THREE` to another name or let it escape through a function boundary. Covers aliasing (`const X = THREE`), spread (`{ ...THREE }`, `foo(...THREE)`), array / rest destructure (`const [a] = THREE`, `const { ...r } = THREE`), stash-in-container (`{ t: THREE }`, `[THREE]`), return-from-helper (`() => THREE`), passing `THREE` to a helper whose parameter is renamed / destructured / rest / defaulted (`use((t) => ...)`, `use(({X}) => ...)`, `use(...args)`, `use((t = THREE) => ...)`), passing `THREE` via method or dynamic dispatch (`f.call(null, THREE)`, `obj.method(THREE)`). Access members only as `THREE.X` or via named destructure (`const { Group } = THREE`); helpers that need `THREE` must declare the parameter with the exact name `THREE`. |
+| `THREE_ALIAS_FORBIDDEN` | Use THREE directly. Never alias the namespace or pass it under another name. |
 | `THREE_AT_TOP_LEVEL` | Referenced `THREE` outside `generate()` body |
-| `COMPUTED_PROPERTY_ACCESS` | Used `THREE[expr]` instead of `THREE.Name` |
+| `COMPUTED_PROPERTY_ACCESS` | Computed THREE property access is prohibited. |
 | `LITERAL_BUDGET_EXCEEDED` | Total literal bytes > 50 KB |
 | `EXECUTION_THREW` | `generate()` threw an exception |
 | `INVALID_RETURN_TYPE` | Returned wrong type or null |
